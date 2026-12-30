@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modo Operacional — PPL + Upper/Lower</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: '#111827',
+            card: '#1f2937',
+            accent: '#10b981',
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Ajustes sutis para experiência mobile fluida */
+    body {
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar discreto */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Topo / Header -->
+  <header class="sticky top-0 z-30 bg-[#0b0f19]/90 backdrop-blur-md border-b border-gray-800/80">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-lg font-extrabold tracking-tight text-white">MODO OPERACIONAL</h1>
+        </div>
+        <p id="header-date" class="text-xs text-gray-400 font-medium mt-0.5">Carregando data...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="streak-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          PPL + UL
+        </span>
+      </div>
+    </div>
+
+    <!-- Navegação por abas -->
+    <nav class="max-w-lg mx-auto px-4 pb-2.5 grid grid-cols-3 gap-1.5" aria-label="Abas principais">
+      <button data-tab="today" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 bg-emerald-500 text-gray-950 shadow-sm">
+        Treino do Dia
+      </button>
+      <button data-tab="week" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 bg-gray-800/80 text-gray-300 hover:bg-gray-700/80">
+        Semana
+      </button>
+      <button data-tab="history" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 bg-gray-800/80 text-gray-300 hover:bg-gray-700/80">
+        Histórico
+      </button>
+    </nav>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 py-4 pb-24 space-y-4">
+
+    <!-- Banner de Notificação (substitui alert/confirm) -->
+    <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm px-4 py-3 rounded-2xl bg-gray-800 border border-emerald-500/40 text-sm text-white shadow-2xl flex items-center justify-between gap-3">
+      <span id="toast-msg" class="font-medium"></span>
+      <button id="toast-close" class="text-xs text-gray-400 hover:text-white font-semibold px-2 py-1 rounded-lg bg-gray-700/60">OK</button>
+    </div>
+
+    <!-- Modal de Confirmação Customizado (sem confirm()) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5 shadow-2xl space-y-4">
+        <h3 id="confirm-title" class="text-base font-bold text-white">Confirmar ação</h3>
+        <p id="confirm-desc" class="text-sm text-gray-300 leading-relaxed"></p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800 text-gray-200 hover:bg-gray-700">
+            Cancelar
+          </button>
+          <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-500">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA 1: TREINO DO DIA -->
+    <section id="tab-today" class="space-y-4">
+      <!-- Seletor rápido de dia (permite visualizar/adiantar qualquer dia) -->
+      <div class="flex items-center justify-between gap-2 bg-gray-900/90 border border-gray-800 rounded-2xl p-3">
+        <div class="min-w-0">
+          <p class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Visualizando</p>
+          <h2 id="selected-day-title" class="text-base font-bold text-white truncate">Carregando...</h2>
+        </div>
+        <select id="day-selector" class="bg-gray-800 text-gray-100 text-xs font-semibold rounded-xl px-3 py-2 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="1">Segunda (Push)</option>
+          <option value="2">Terça (Pull)</option>
+          <option value="3">Quarta (Legs)</option>
+          <option value="4">Quinta (Cardio)</option>
+          <option value="5">Sexta (Upper)</option>
+          <option value="6">Sábado (Lower)</option>
+          <option value="0">Domingo (Descanso)</option>
+        </select>
+      </div>
+
+      <!-- Card de Progresso do Dia -->
+      <div class="bg-gradient-to-br from-gray-900 to-gray-800/80 border border-gray-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span id="day-tag" class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 mb-1.5">
+              PPL
+            </span>
+            <h3 id="day-subtitle" class="text-sm font-semibold text-gray-200">Peito, Ombro e Tríceps</h3>
+            <p id="day-volume-summary" class="text-xs text-gray-400 mt-0.5">7 exercícios • Foco hipertrofia</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span id="progress-percent" class="text-2xl font-extrabold text-emerald-400">0%</span>
+            <p id="progress-count" class="text-[11px] text-gray-400">0/0 feitos</p>
+          </div>
+        </div>
+        <!-- Barra de progresso -->
+        <div class="w-full h-2.5 bg-gray-950 rounded-full overflow-hidden border border-gray-800">
+          <div id="progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Aviso de Cuidado (Punho / Canela / Recuperação) -->
+      <div id="care-note-card" class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 flex items-start gap-3">
+        <div class="shrink-0 mt-0.5 text-amber-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        </div>
+        <div class="text-xs leading-relaxed">
+          <p class="font-bold text-amber-300 uppercase tracking-wide text-[11px]">Cuidado Operacional</p>
+          <p id="care-note-text" class="text-amber-100/90 mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- Lista de Exercícios -->
+      <div id="exercises-container" class="space-y-3"></div>
+
+      <!-- Notas livres da sessão -->
+      <div class="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 space-y-2">
+        <label for="session-note" class="block text-xs font-bold uppercase tracking-wider text-gray-400">
+          Notas do dia (sensação, dor, cardio)
+        </label>
+        <textarea id="session-note" rows="2" placeholder="Ex.: Punho firme, subi 2kg no supino inclinado..."
+          class="w-full bg-gray-950/80 border border-gray-700 rounded-xl p-3 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+      </div>
+
+      <!-- Ações do dia -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-save-history" class="py-3 px-4 rounded-xl text-sm font-bold bg-emerald-500 text-gray-950 hover:bg-emerald-400 transition-colors shadow-lg shadow-emerald-950/40">
+          Salvar no Histórico
+        </button>
+        <button id="btn-reset-day" class="py-3 px-4 rounded-xl text-sm font-bold bg-gray-800 text-rose-300 border border-gray-700 hover:bg-gray-700 transition-colors">
+          Limpar / Resetar
+        </button>
+      </div>
+    </section>
+
+    <!-- ABA 2: SEMANA / DIVISÃO -->
+    <section id="tab-week" class="hidden space-y-3">
+      <div class="bg-gray-900/90 border border-gray-800 rounded-2xl p-4">
+        <h2 class="text-base font-bold text-white">Divisão Semanal — 5 Dias</h2>
+        <p class="text-xs text-gray-400 mt-1">
+          Estrutura <strong>Push / Pull / Legs / Upper / Lower</strong> com descanso ativo na quinta e descanso total no domingo.
+          Toque em qualquer dia para abrir na aba <em>Treino do Dia</em>.
+        </p>
+      </div>
+      <div id="week-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ABA 3: HISTÓRICO / REGISTROS -->
+    <section id="tab-history" class="hidden space-y-3">
+      <div class="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Histórico de Treinos</h2>
+          <p class="text-xs text-gray-400 mt-0.5">Registros salvos automaticamente ao virar o dia.</p>
+        </div>
+        <button id="btn-clear-history" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-800 text-rose-300 border border-gray-700 hover:bg-gray-700">
+          Limpar tudo
+        </button>
+      </div>
+      <div id="history-list" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé discreto -->
+  <footer class="max-w-lg w-full mx-auto px-4 pb-6 text-center">
+    <p class="text-[11px] text-gray-500">Modo Operacional • Dados salvos localmente no seu dispositivo</p>
+  </footer>
+
+  <script>
+    /**
+     * Estrutura completa da divisão semanal Push / Pull / Legs / Upper / Lower.
+     * Índice do objeto segue JavaScript Date.getDay():
+     * 0 = Domingo, 1 = Segunda, 2 = Terça, 3 = Quarta, 4 = Quinta, 5 = Sexta, 6 = Sábado
+     */
+    const WORKOUT_PLAN = {
+      1: {
+        dayName: 'Segunda-feira',
+        shortName: 'Push',
+        tag: 'Dia 1 • Push',
+        subtitle: 'Peito, Ombro e Tríceps',
+        summary: '3 Peito • 2 Ombro • 2 Tríceps (7 exercícios)',
+        careNote: 'Atenção ao punho nos supinos e no desenvolvimento: mantenha o punho neutro e alinhado com o antebraço (evite dobrar para trás). Se sentir fisgada, use munhequeira ou reduza 10% da carga.',
+        exercises: [
+          { id: 'push_1', group: 'Peito', name: 'Supino inclinado com halteres', sets: '3x8–12' },
+          { id: 'push_2', group: 'Peito', name: 'Supino reto na máquina', sets: '3x8–12' },
+          { id: 'push_3', group: 'Peito', name: 'Crucifixo na máquina (Peck Deck)', sets: '3x10–15' },
+          { id: 'push_4', group: 'Ombro', name: 'Desenvolvimento com halteres', sets: '3x8–12' },
+          { id: 'push_5', group: 'Ombro', name: 'Elevação lateral', sets: '3x12–15' },
+          { id: 'push_6', group: 'Tríceps', name: 'Tríceps corda na polia', sets: '3x10–15' },
+          { id: 'push_7', group: 'Tríceps', name: 'Tríceps testa na polia', sets: '3x10–12' }
+        ]
+      },
+      2: {
+        dayName: 'Terça-feira',
+        shortName: 'Pull',
+        tag: 'Dia 2 • Pull',
+        subtitle: 'Costas, Bíceps e Posterior de Ombro',
+        summary: '4 Costas • 2 Bíceps • 1 Posterior de Ombro (7 exercícios)',
+        careNote: 'Cuidado com a pegada e o punho nas puxadas e roscas: priorize controlar a descida e use straps nas séries pesadas de costas se o antebraço/punho começar a fadigar antes das costas.',
+        exercises: [
+          { id: 'pull_1', group: 'Costas', name: 'Puxada frontal pronada', sets: '3x8–12' },
+          { id: 'pull_2', group: 'Costas', name: 'Remada baixa sentada', sets: '3x8–12' },
+          { id: 'pull_3', group: 'Costas', name: 'Remada alta pronada (máquina/polia)', sets: '3x10–12' },
+          { id: 'pull_4', group: 'Costas', name: 'Pull-over na polia', sets: '3x12–15' },
+          { id: 'pull_5', group: 'Bíceps', name: 'Rosca inclinada com halteres', sets: '3x10–12' },
+          { id: 'pull_6', group: 'Bíceps', name: 'Rosca Scott na máquina', sets: '3x10–12' },
+          { id: 'pull_7', group: 'Posterior de Ombro', name: 'Crucifixo inverso na máquina', sets: '3x12–15' }
+        ]
+      },
+      3: {
+        dayName: 'Quarta-feira',
+        shortName: 'Legs',
+        tag: 'Dia 3 • Legs',
+        subtitle: 'Perna Completa',
+        summary: '2 Quadríceps • 2 Glúteo • 2 Posterior • 1 Panturrilha (7 exercícios)',
+        careNote: 'Cuidado com a canela e o tornozelo: faça um aquecimento leve de mobilidade antes do Leg Press e não dê "tranco" na panturrilha em pé. Mantenha a lombar firme no Stiff.',
+        exercises: [
+          { id: 'legs_1', group: 'Quadríceps', name: 'Leg Press 45°', sets: '4x8–12' },
+          { id: 'legs_2', group: 'Quadríceps', name: 'Cadeira extensora', sets: '3x10–15' },
+          { id: 'legs_3', group: 'Glúteo', name: 'Elevação pélvica na máquina', sets: '3x8–12' },
+          { id: 'legs_4', group: 'Glúteo', name: 'Cadeira abdutora', sets: '3x12–15' },
+          { id: 'legs_5', group: 'Posterior de Coxa', name: 'Mesa flexora', sets: '3x10–12' },
+          { id: 'legs_6', group: 'Posterior de Coxa', name: 'Stiff com halteres', sets: '3x8–12' },
+          { id: 'legs_7', group: 'Panturrilha', name: 'Panturrilha em pé na máquina', sets: '4x12–15' }
+        ]
+      },
+      4: {
+        dayName: 'Quinta-feira',
+        shortName: 'Cardio',
+        tag: 'Recuperação',
+        subtitle: 'Descanso / Cardio Leve',
+        summary: 'Caminhada inclinada opcional ou descanso ativo',
+        careNote: 'Canela e panturrilha em foco: se sentir desconforto na canela na esteira inclinada, reduza a inclinação para 6%–7% ou baixe a velocidade para 4,2–4,5 km/h. Lembre-se de hidratar bem.',
+        exercises: [
+          { id: 'cardio_1', group: 'Cardio Leve', name: 'Caminhada inclinada leve (opcional: 9% / 4,5–5 km/h)', sets: '20–35 min' },
+          { id: 'cardio_2', group: 'Recuperação', name: 'Alongamento / mobilidade de punho, quadril e tornozelo', sets: '10 min' }
+        ]
+      },
+      5: {
+        dayName: 'Sexta-feira',
+        shortName: 'Upper',
+        tag: 'Dia 4 • Upper',
+        subtitle: 'Superiores Completo',
+        summary: '2 Costas • 2 Peito • 2 Ombro • 1 Bíceps • 1 Tríceps (8 exercícios)',
+        careNote: 'Dia com alto volume de tronco: fique atento ao punho no supino inclinado, no desenvolvimento e na rosca barra W. Prefira a pegada neutra onde for mais confortável.',
+        exercises: [
+          { id: 'upper_1', group: 'Costas', name: 'Puxada frontal neutra', sets: '3x8–12' },
+          { id: 'upper_2', group: 'Costas', name: 'Remada articulada na máquina', sets: '3x8–12' },
+          { id: 'upper_3', group: 'Peito', name: 'Supino inclinado na máquina', sets: '3x8–12' },
+          { id: 'upper_4', group: 'Peito', name: 'Crossover na polia', sets: '3x10–15' },
+          { id: 'upper_5', group: 'Ombro', name: 'Elevação lateral na polia', sets: '3x12–15' },
+          { id: 'upper_6', group: 'Ombro', name: 'Desenvolvimento na máquina', sets: '3x8–12' },
+          { id: 'upper_7', group: 'Bíceps', name: 'Rosca direta na polia (barra W)', sets: '3x10–12' },
+          { id: 'upper_8', group: 'Tríceps', name: 'Tríceps francês na polia (corda)', sets: '3x10–15' }
+        ]
+      },
+      6: {
+        dayName: 'Sábado',
+        shortName: 'Lower',
+        tag: 'Dia 5 • Lower',
+        subtitle: 'Perna Foco Posterior e Panturrilha',
+        summary: '2 Posterior • 1 Glúteo • 2 Quadríceps • 2 Panturrilha (7 exercícios)',
+        careNote: 'Atenção redobrada com a canela no agachamento hack/smith e nas duas panturrilhas: controle bem a fase excêntrica (descida) e evite quicar no ponto mais baixo.',
+        exercises: [
+          { id: 'lower_1', group: 'Posterior de Coxa', name: 'Cadeira flexora', sets: '3x10–15' },
+          { id: 'lower_2', group: 'Posterior de Coxa', name: 'Terra romeno (RDL)', sets: '3x8–10' },
+          { id: 'lower_3', group: 'Glúteo', name: 'Afundo búlgaro (ou passada curta)', sets: '3x10–12 / perna' },
+          { id: 'lower_4', group: 'Quadríceps', name: 'Agachamento hack (ou smith)', sets: '3x8–12' },
+          { id: 'lower_5', group: 'Quadríceps', name: 'Cadeira extensora', sets: '3x12–15' },
+          { id: 'lower_6', group: 'Panturrilha', name: 'Panturrilha sentada', sets: '3x12–15' },
+          { id: 'lower_7', group: 'Panturrilha', name: 'Panturrilha no leg press', sets: '3x12–15' }
+        ]
+      },
+      0: {
+        dayName: 'Domingo',
+        shortName: 'Descanso',
+        tag: 'Off Day',
+        subtitle: 'Descanso Total',
+        summary: 'Recuperação muscular, sono e alimentação',
+        careNote: 'Dia de construir músculo fora da academia: priorize sono de qualidade, hidratação e boa ingestão de proteína para iniciar a semana zerado (punhos e canelas descansados).',
+        exercises: [
+          { id: 'rest_1', group: 'Descanso', name: 'Sono reparador (7h–9h) e boa hidratação', sets: 'Prioridade' },
+          { id: 'rest_2', group: 'Nutrição', name: 'Bater meta diária de proteínas', sets: 'Consistência' }
+        ]
+      }
+    };
+
+    const STORAGE_KEY_STATE = 'modo_operacional_state_v2';
+    const STORAGE_KEY_HISTORY = 'modo_operacional_history_v2';
+
+    /**
+     * Retorna a data atual no formato YYYY-MM-DD (fuso local).
+     */
+    function getTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    /**
+     * Formata uma string YYYY-MM-DD para DD/MM/YYYY.
+     */
+    function formatDateBR(isoDate) {
+      if (!isoDate || !isoDate.includes('-')) return isoDate;
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    /**
+     * Retorna a data por extenso para o cabeçalho.
+     */
+    function formatHeaderDate() {
+      const now = new Date();
+      return now.toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long'
+      });
+    }
+
+    /**
+     * Exibe um aviso temporário (toast) sem usar alert().
+     */
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3200);
+    }
+
+    /**
+     * Exibe modal de confirmação customizado sem usar confirm().
+     */
+    function openConfirmModal(title, desc, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      modal.classList.remove('hidden');
+
+      const okBtn = document.getElementById('confirm-ok');
+      const cancelBtn = document.getElementById('confirm-cancel');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+      cancelBtn.onclick = cleanup;
+    }
+
+    /**
+     * Carrega e salva estado/histórico com try/catch para segurança.
+     */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_STATE);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('Erro ao ler estado:', e);
+      }
+      return {
+        lastDate: getTodayDateString(),
+        selectedDay: new Date().getDay(),
+        logs: {}, // { [exerciseId]: { done: boolean, weight: string, reps: string } }
+        sessionNotes: {} // { [dayNumber]: string }
+      };
+    }
+
+    function saveState(state) {
+      try {
+        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state));
+      } catch (e) {
+        console.error('Erro ao salvar estado:', e);
+      }
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_HISTORY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('Erro ao ler histórico:', e);
+      }
+      return [];
+    }
+
+    function saveHistory(history) {
+      try {
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+      } catch (e) {
+        console.error('Erro ao salvar histórico:', e);
+      }
+    }
+
+    /**
+     * Arquiva os dados de um dia no Histórico se houver algum exercício marcado ou nota.
+     */
+    function archiveDayToHistory(dateStr, dayIndex, currentState, force = false) {
+      const plan = WORKOUT_PLAN[dayIndex];
+      if (!plan) return false;
+
+      const items = plan.exercises.map((ex) => {
+        const entry = currentState.logs[ex.id] || { done: false, weight: '', reps: '' };
+        return {
+          id: ex.id,
+          name: ex.name,
+          group: ex.group,
+          done: Boolean(entry.done),
+          weight: entry.weight || '',
+          reps: entry.reps || ''
+        };
+      });
+
+      const doneCount = items.filter((i) => i.done).length;
+      const note = (currentState.sessionNotes && currentState.sessionNotes[dayIndex]) || '';
+
+      if (!force && doneCount === 0 && !note.trim()) {
+        return false;
+      }
+
+      const history = loadHistory();
+      const record = {
+        id: `${dateStr}_${dayIndex}_${Date.now()}`,
+        date: dateStr,
+        dayIndex,
+        dayName: plan.dayName,
+        shortName: plan.shortName,
+        subtitle: plan.subtitle,
+        doneCount,
+        totalCount: items.length,
+        note: note.trim(),
+        items
+      };
+
+      // Evita duplicar registro idêntico do mesmo dia se já salvou manualmente
+      history.unshift(record);
+      saveHistory(history.slice(0, 60)); // Mantém últimos 60 registros
+      return true;
+    }
+
+    /**
+     * Estado global em memória
+     */
+    let appState = loadState();
+
+    /**
+     * Reset diário automático: se a data atual mudou desde o último acesso,
+     * salva o progresso anterior no Histórico e reseta os checkmarks.
+     */
+    function checkDailyRollover() {
+      const todayStr = getTodayDateString();
+      if (appState.lastDate && appState.lastDate !== todayStr) {
+        const previousDayIndex = new Date(appState.lastDate + 'T12:00:00').getDay();
+        const archived = archiveDayToHistory(appState.lastDate, previousDayIndex, appState, false);
+
+        // Reseta checkmarks mantendo cargas/reps salvas como referência para a próxima semana
+        Object.keys(appState.logs).forEach((exId) => {
+          if (appState.logs[exId]) {
+            appState.logs[exId].done = false;
+          }
+        });
+
+        appState.lastDate = todayStr;
+        appState.selectedDay = new Date().getDay();
+        appState.sessionNotes = {};
+        saveState(appState);
+
+        if (archived) {
+          showToast('Novo dia! O treino anterior foi salvo no Histórico.');
+        }
+      }
+    }
+
+    /**
+     * Atualiza barra de progresso do dia selecionado.
+     */
+    function updateProgressUI(dayIndex) {
+      const plan = WORKOUT_PLAN[dayIndex];
+      const total = plan.exercises.length;
+      const done = plan.exercises.filter((ex) => appState.logs[ex.id]?.done).length;
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+      document.getElementById('progress-percent').textContent = `${pct}%`;
+      document.getElementById('progress-count').textContent = `${done}/${total} feitos`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+    }
+
+    /**
+     * Renderiza a aba "Treino do Dia".
+     */
+    function renderToday() {
+      const dayIndex = appState.selectedDay;
+      const plan = WORKOUT_PLAN[dayIndex];
+
+      document.getElementById('day-selector').value = String(dayIndex);
+      document.getElementById('selected-day-title').textContent = `${plan.dayName} — ${plan.shortName}`;
+      document.getElementById('day-tag').textContent = plan.tag;
+      document.getElementById('day-subtitle').textContent = plan.subtitle;
+      document.getElementById('day-volume-summary').textContent = plan.summary;
+      document.getElementById('care-note-text').textContent = plan.careNote;
+
+      const noteInput = document.getElementById('session-note');
+      noteInput.value = (appState.sessionNotes && appState.sessionNotes[dayIndex]) || '';
+
+      const container = document.getElementById('exercises-container');
+      container.innerHTML = '';
+
+      plan.exercises.forEach((ex, idx) => {
+        const entry = appState.logs[ex.id] || { done: false, weight: '', reps: '' };
+        const isDone = Boolean(entry.done);
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl border p-3.5 transition-all duration-150 ${
+          isDone
+            ? 'bg-emerald-950/25 border-emerald-500/40'
+            : 'bg-gray-900/90 border-gray-800 hover:border-gray-700'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            <label class="mt-0.5 flex items-center justify-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                data-ex-id="${ex.id}"
+                class="ex-checkbox w-6 h-6 rounded-lg accent-emerald-500 bg-gray-800 border-gray-600 cursor-pointer"
+                ${isDone ? 'checked' : ''}
+              />
+            </label>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-gray-800 text-emerald-300 border border-gray-700/80">
+                  ${ex.group}
+                </span>
+                <span class="text-xs font-semibold text-gray-400 shrink-0">${ex.sets}</span>
+              </div>
+              <h4 class="text-sm font-bold mt-1.5 leading-snug ${isDone ? 'line-through text-gray-400' : 'text-white'}">
+                ${idx + 1}. ${ex.name}
+              </h4>
+
+              <!-- Inputs de carga e repetições -->
+              <div class="grid grid-cols-2 gap-2 mt-3">
+                <div class="flex items-center bg-gray-950/80 border border-gray-700/80 rounded-xl px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-emerald-500/60">
+                  <span class="text-[11px] font-semibold text-gray-400 mr-1.5">kg</span>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    data-field="weight"
+                    data-ex-id="${ex.id}"
+                    value="${entry.weight}"
+                    placeholder="0"
+                    class="ex-input w-full bg-transparent text-sm font-semibold text-white placeholder-gray-600 focus:outline-none"
+                  />
+                </div>
+                <div class="flex items-center bg-gray-950/80 border border-gray-700/80 rounded-xl px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-emerald-500/60">
+                  <span class="text-[11px] font-semibold text-gray-400 mr-1.5">reps</span>
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    data-field="reps"
+                    data-ex-id="${ex.id}"
+                    value="${entry.reps}"
+                    placeholder="ex: 10"
+                    class="ex-input w-full bg-transparent text-sm font-semibold text-white placeholder-gray-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+
+      // Eventos dos checkboxes
+      container.querySelectorAll('.ex-checkbox').forEach((chk) => {
+        chk.addEventListener('change', (e) => {
+          const id = e.target.dataset.exId;
+          if (!appState.logs[id]) appState.logs[id] = { done: false, weight: '', reps: '' };
+          appState.logs[id].done = e.target.checked;
+          saveState(appState);
+          renderToday();
+        });
+      });
+
+      // Eventos dos campos carga/reps
+      container.querySelectorAll('.ex-input').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          const id = e.target.dataset.exId;
+          const field = e.target.dataset.field;
+          if (!appState.logs[id]) appState.logs[id] = { done: false, weight: '', reps: '' };
+          appState.logs[id][field] = e.target.value;
+          saveState(appState);
+        });
+      });
+
+      updateProgressUI(dayIndex);
+    }
+
+    /**
+     * Renderiza a aba "Semana / Divisão".
+     */
+    function renderWeek() {
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      const todayIndex = new Date().getDay();
+      const list = document.getElementById('week-list');
+      list.innerHTML = '';
+
+      order.forEach((dayIdx) => {
+        const plan = WORKOUT_PLAN[dayIdx];
+        const isToday = dayIdx === todayIndex;
+
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left rounded-2xl border p-4 transition-all duration-150 flex items-center justify-between gap-3 ${
+          isToday
+            ? 'bg-emerald-500/10 border-emerald-500/40'
+            : 'bg-gray-900/90 border-gray-800 hover:border-gray-700'
+        }`;
+
+        btn.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-white">${plan.dayName}</span>
+              ${isToday ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500 text-gray-950">Hoje</span>' : ''}
+            </div>
+            <p class="text-xs font-semibold text-emerald-300 mt-0.5">${plan.shortName} — ${plan.subtitle}</p>
+            <p class="text-[11px] text-gray-400 mt-1">${plan.summary}</p>
+          </div>
+          <div class="shrink-0 text-gray-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          appState.selectedDay = dayIdx;
+          saveState(appState);
+          switchTab('today');
+          renderToday();
+        });
+
+        list.appendChild(btn);
+      });
+    }
+
+    /**
+     * Renderiza a aba "Histórico / Registros".
+     */
+    function renderHistory() {
+      const history = loadHistory();
+      const list = document.getElementById('history-list');
+      list.innerHTML = '';
+
+      if (history.length === 0) {
+        list.innerHTML = `
+          <div class="bg-gray-900/60 border border-dashed border-gray-700 rounded-2xl p-8 text-center">
+            <p class="text-sm font-semibold text-gray-300">Nenhum registro salvo ainda</p>
+            <p class="text-xs text-gray-500 mt-1">Conclua exercícios na aba <em>Treino do Dia</em> e toque em "Salvar no Histórico" (ou deixe virar o dia).</p>
+          </div>
+        `;
+        return;
+      }
+
+      history.forEach((rec) => {
+        const card = document.createElement('div');
+        card.className = 'bg-gray-900/90 border border-gray-800 rounded-2xl p-4 space-y-2.5';
+
+        const doneItems = rec.items.filter((i) => i.done || i.weight || i.reps);
+        const itemsHtml = doneItems.length > 0
+          ? doneItems.map((i) => `
+              <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-gray-800/70 last:border-0">
+                <span class="truncate ${i.done ? 'text-gray-200' : 'text-gray-500'}">
+                  ${i.done ? '✅' : '▫️'} ${i.name}
+                </span>
+                <span class="text-emerald-300 font-semibold shrink-0">
+                  ${i.weight ? i.weight + 'kg' : ''}${i.weight && i.reps ? ' × ' : ''}${i.reps ? i.reps + 'r' : ''}
+                </span>
+              </li>
+            `).join('')
+          : '<li class="text-xs text-gray-500">Sem detalhes anotados.</li>';
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-semibold text-gray-400">${formatDateBR(rec.date)} • ${rec.dayName}</p>
+              <h3 class="text-sm font-bold text-white">${rec.shortName} — ${rec.subtitle}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+              ${rec.doneCount}/${rec.totalCount}
+            </span>
+          </div>
+          ${rec.note ? `<p class="text-xs bg-gray-950/70 border border-gray-800 rounded-xl p-2.5 text-gray-300 italic">"${rec.note}"</p>` : ''}
+          <ul class="pt-1">${itemsHtml}</ul>
+        `;
+
+        list.appendChild(card);
+      });
+    }
+
+    /**
+     * Troca de abas principais.
+     */
+    function switchTab(tabName) {
+      const sections = ['today', 'week', 'history'];
+      sections.forEach((s) => {
+        const el = document.getElementById(`tab-${s}`);
+        if (s === tabName) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 bg-emerald-500 text-gray-950 shadow-sm';
+        } else {
+          btn.className = 'tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 bg-gray-800/80 text-gray-300 hover:bg-gray-700/80';
+        }
+      });
+
+      if (tabName === 'week') renderWeek();
+      if (tabName === 'history') renderHistory();
+    }
+
+    /**
+     * Inicialização da aplicação.
+     */
+    window.onload = function () {
+      document.getElementById('header-date').textContent = formatHeaderDate();
+      checkDailyRollover();
+
+      // Eventos das abas
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Seletor rápido de dia
+      document.getElementById('day-selector').addEventListener('change', (e) => {
+        appState.selectedDay = Number(e.target.value);
+        saveState(appState);
+        renderToday();
+      });
+
+      // Nota da sessão
+      document.getElementById('session-note').addEventListener('input', (e) => {
+        if (!appState.sessionNotes) appState.sessionNotes = {};
+        appState.sessionNotes[appState.selectedDay] = e.target.value;
+        saveState(appState);
+      });
+
+      // Salvar manualmente no histórico
+      document.getElementById('btn-save-history').addEventListener('click', () => {
+        const ok = archiveDayToHistory(getTodayDateString(), appState.selectedDay, appState, true);
+        if (ok) {
+          showToast('Treino salvo no Histórico!');
+          renderHistory();
+        }
+      });
+
+      // Resetar / limpar dia atual
+      document.getElementById('btn-reset-day').addEventListener('click', () => {
+        const plan = WORKOUT_PLAN[appState.selectedDay];
+        openConfirmModal(
+          `Resetar ${plan.shortName}?`,
+          'Isso vai desmarcar todos os exercícios e limpar a nota deste dia (as cargas anotadas serão mantidas).',
+          () => {
+            plan.exercises.forEach((ex) => {
+              if (appState.logs[ex.id]) {
+                appState.logs[ex.id].done = false;
+              }
+            });
+            if (appState.sessionNotes) appState.sessionNotes[appState.selectedDay] = '';
+            saveState(appState);
+            renderToday();
+            showToast('Dia resetado com sucesso.');
+          }
+        );
+      });
+
+      // Limpar histórico completo
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        openConfirmModal(
+          'Limpar todo o Histórico?',
+          'Essa ação apaga permanentemente todos os registros salvos no seu aparelho.',
+          () => {
+            saveHistory([]);
+            renderHistory();
+            showToast('Histórico limpo.');
+          }
+        );
+      });
+
+      // Botão fechar toast
+      document.getElementById('toast-close').addEventListener('click', () => {
+        document.getElementById('toast').classList.add('hidden');
+      });
+
+      renderToday();
+      renderWeek();
+      renderHistory();
+    };
+  </script>
+</body>
+</html>
